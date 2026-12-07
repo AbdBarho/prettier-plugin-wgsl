@@ -453,10 +453,10 @@ describe("parser", () => {
       assert(fn.kind === "FunctionDeclaration");
       const loopStmt = fn.body.statements[0];
       assert(loopStmt.kind === "LoopStmt");
-      expect(loopStmt.continuing).toMatchObject({
-        kind: "ContinuingStmt",
-        breakIf: { kind: "BinaryExpr", op: ">" },
-      });
+      expect(loopStmt.body.statements).toMatchObject([
+        { kind: "IncrDecrStmt" },
+        { kind: "ContinuingStmt", body: { statements: [{ kind: "BreakIfStmt", condition: { kind: "BinaryExpr", op: ">" } }] } },
+      ]);
     });
 
     it("parses switch statement", () => {

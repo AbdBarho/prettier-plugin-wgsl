@@ -4,24 +4,24 @@ import type {
   Block,
   IfStmt,
   ForStmt,
-  LoopStmt,
-  ContinuingStmt,
   SwitchStmt,
   CaseClause,
   ReturnStmt,
   AssignStmt,
   IncrDecrStmt,
 } from "../ast.ts";
-import { type Print, printEach, printStatementList } from "./helpers.ts";
+import { type Print, printEach, printStatementList, printDanglingComments } from "./helpers.ts";
 
 const { join, line, softline, hardline, indent, group } = doc.builders;
 
 // ─── Block / control-flow statements ──────────────────────────
 
+// A Block with statements has no dangling comments: Prettier attaches them to the statements
 export function printBlock(node: Block, print: Print, text: string): Doc {
-  if (node.statements.length === 0) return "{}";
+  const comments = printDanglingComments(node);
   const stmts = printStatementList(node.statements, printEach(node, "statements", print), text);
-  return ["{", indent([hardline, ...stmts]), hardline, "}"];
+  if (comments.length === 0 && stmts.length === 0) return "{}";
+  return ["{", indent([hardline, join(hardline, comments), ...stmts]), hardline, "}"];
 }
 
 export function printIfStmt(node: IfStmt, print: Print): Doc {
@@ -30,14 +30,16 @@ export function printIfStmt(node: IfStmt, print: Print): Doc {
   return parts;
 }
 
-export function printLoopStmt(node: LoopStmt, print: Print, text: string): Doc {
-  if (!node.continuing) return ["loop ", print("body")];
-  const { statements } = node.body;
-  const docs = printEach(node.body, "statements", print, ["body"]);
-  const bodyParts = printStatementList(statements, docs, text);
-  if (statements.length > 0) bodyParts.push(hardline);
-  bodyParts.push(print("continuing"));
-  return ["loop {", indent([hardline, ...bodyParts]), hardline, "}"];
+export function printLoopStmt(print: Print): Doc {
+  return ["loop ", print("body")];
+}
+
+export function printContinuingStmt(print: Print): Doc {
+  return ["continuing ", print("body")];
+}
+
+export function printBreakIfStmt(print: Print): Doc {
+  return ["break if ", print("condition"), ";"];
 }
 
 export function printWhileStmt(print: Print): Doc {
@@ -60,17 +62,6 @@ export function printCaseClause(node: CaseClause, print: Print): Doc {
 export function printSwitchStmt(node: SwitchStmt, print: Print): Doc {
   const clauseDocs = printEach(node, "clauses", print);
   return ["switch ", print("expr"), " {", indent([hardline, join(hardline, clauseDocs)]), hardline, "}"];
-}
-
-export function printContinuingStmt(node: ContinuingStmt, print: Print, text: string): Doc {
-  const nodes: { end: number }[] = [...node.body.statements];
-  const docs = printEach(node.body, "statements", print, ["body"]);
-  if (node.breakIf) {
-    nodes.push(node.breakIf);
-    docs.push(["break if ", print("breakIf"), ";"]);
-  }
-  if (docs.length === 0) return "continuing {}";
-  return ["continuing {", indent([hardline, ...printStatementList(nodes, docs, text)]), hardline, "}"];
 }
 
 // ─── Simple statements ────────────────────────────────────────

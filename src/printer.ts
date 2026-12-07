@@ -17,6 +17,7 @@ import {
   printIfStmt,
   printLoopStmt,
   printContinuingStmt,
+  printBreakIfStmt,
   printWhileStmt,
   printForStmt,
   printSwitchStmt,
@@ -51,8 +52,9 @@ export const print: Printer<ASTNode>["print"] = (path, options, print) => {
     case "FunctionDeclaration":  return printFunctionDeclaration(node, print);
     case "Block":                return printBlock(node, print, text);
     case "IfStmt":               return printIfStmt(node, print);
-    case "LoopStmt":             return printLoopStmt(node, print, text);
-    case "ContinuingStmt":       return printContinuingStmt(node, print, text);
+    case "LoopStmt":             return printLoopStmt(print);
+    case "ContinuingStmt":       return printContinuingStmt(print);
+    case "BreakIfStmt":          return printBreakIfStmt(print);
     case "WhileStmt":            return printWhileStmt(print);
     case "ForStmt":              return printForStmt(node, print);
     case "SwitchStmt":           return printSwitchStmt(node, print);
@@ -125,6 +127,7 @@ export function canAttachComment(node: ASTNode): boolean {
     case "WhileStmt":
     case "LoopStmt":
     case "ContinuingStmt":
+    case "BreakIfStmt":
     case "SwitchStmt":
     case "CaseClause":
     case "AssignStmt":

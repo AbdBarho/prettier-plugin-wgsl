@@ -34,3 +34,14 @@ export function printStatementList<N extends { end: number }>(
   }
   return result;
 }
+
+// Comments Prettier left on `node` because it has no child to anchor them to; marks them printed
+export function printDanglingComments(node: ASTNode): Doc[] {
+  const docs: Doc[] = [];
+  for (const c of node.comments ?? []) {
+    if (c.leading || c.trailing) continue;
+    c.printed = true;
+    docs.push(c.value);
+  }
+  return docs;
+}

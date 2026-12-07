@@ -170,16 +170,21 @@ export interface WhileStmt extends BaseNode {
   body: Block;
 }
 
+// A `continuing` statement, if any, is the last statement of `body`
 export interface LoopStmt extends BaseNode {
   kind: "LoopStmt";
   body: Block;
-  continuing: ContinuingStmt | null;
 }
 
+// A `break if` statement, if any, is the last statement of `body`
 export interface ContinuingStmt extends BaseNode {
   kind: "ContinuingStmt";
   body: Block;
-  breakIf: Expr | null;
+}
+
+export interface BreakIfStmt extends BaseNode {
+  kind: "BreakIfStmt";
+  condition: Expr;
 }
 
 export interface SwitchStmt extends BaseNode {
@@ -240,6 +245,8 @@ export type Stmt =
   | ForStmt
   | WhileStmt
   | LoopStmt
+  | ContinuingStmt
+  | BreakIfStmt
   | SwitchStmt
   | AssignStmt
   | IncrDecrStmt
@@ -339,7 +346,6 @@ export type ASTNode =
   | Expr
   | CaseClause
   | DefaultSelector
-  | ContinuingStmt
   | StructMember
   | CommentNode;
 
@@ -378,8 +384,9 @@ export const visitorKeys: { [K in NodeKind]: ChildKey<NodeOf<K>>[] } = {
   IfStmt: ["condition", "body", "elseClause"],
   ForStmt: ["init", "condition", "update", "body"],
   WhileStmt: ["condition", "body"],
-  LoopStmt: ["body", "continuing"],
-  ContinuingStmt: ["body", "breakIf"],
+  LoopStmt: ["body"],
+  ContinuingStmt: ["body"],
+  BreakIfStmt: ["condition"],
   SwitchStmt: ["expr", "clauses"],
   CaseClause: ["selectors", "body"],
   DefaultSelector: [],

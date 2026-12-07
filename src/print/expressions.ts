@@ -14,7 +14,7 @@ import type {
   Expr,
 } from "../ast.ts";
 import { assertNever } from "../ast.ts";
-import { type Print, printEach, printDelimitedList } from "./helpers.ts";
+import { type Print, printEach, printDelimitedList, printDanglingComments } from "./helpers.ts";
 
 const { join, line, softline, indent, group } = doc.builders;
 
@@ -30,20 +30,6 @@ function printRequiresDirective(node: { extensions: string[] }): Doc {
 
 function printDiagnosticDirective(node: { severity: string; rule: string }): Doc {
   return ["diagnostic(", node.severity, ", ", node.rule, ");"];
-}
-
-// Render any dangling comments attached to `node`, marking them printed.
-// Used for nodes (e.g. zero-arg CallExpr) that have no AST children to anchor comments.
-function printDanglingComments(node: ASTNode): Doc {
-  if (!node.comments) return "";
-  const parts: Doc[] = [];
-  for (const c of node.comments) {
-    if (c.leading || c.trailing) continue;
-    c.printed = true;
-    if (parts.length > 0) parts.push(" ");
-    parts.push(c.value);
-  }
-  return parts;
 }
 
 // ─── Attribute / Parameter / StructMember ─────────────────────
@@ -138,8 +124,13 @@ export function printBinaryExpr(node: BinaryExpr, print: Print): Doc {
   return group([head, indent(rest)]);
 }
 
+// Doubling these would lex as `--` (decrement) or `&&` (logical and)
+const SELF_MERGING_UNARY_OPS = new Set(["-", "&"]);
+
 export function printUnaryExpr(node: UnaryExpr, print: Print): Doc {
-  return [node.op, print("operand")];
+  const { operand } = node;
+  const merges = operand.kind === "UnaryExpr" && operand.op === node.op && SELF_MERGING_UNARY_OPS.has(node.op);
+  return [node.op, merges ? " " : "", print("operand")];
 }
 
 export function printCallExpr(node: CallExpr, print: Print): Doc {
@@ -150,7 +141,7 @@ export function printCallExpr(node: CallExpr, print: Print): Doc {
   if (node.args.length > 0) {
     parts.push(printDelimitedList("(", ")", printEach(node, "args", print)));
   } else {
-    parts.push("(", printDanglingComments(node), ")");
+    parts.push("(", join(" ", printDanglingComments(node)), ")");
   }
   return parts;
 }

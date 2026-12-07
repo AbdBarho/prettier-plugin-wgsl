@@ -642,15 +642,14 @@ class WGSLParser extends EmbeddedActionsParser {
 
   private loopStmt = this.RULE("loopStmt", (): LoopStmt => {
     const kw = this.CONSUME(TK.Loop);
-    this.CONSUME(TK.LBrace);
+    const lb = this.CONSUME(TK.LBrace);
     const statements: Stmt[] = [];
-    let continuing: ContinuingStmt | null = null;
     this.MANY(() => {
       this.OR([
         {
           GATE: () => this.LA(1).tokenType === TK.Continuing,
           ALT: () => {
-            continuing = this.SUBRULE(this.continuingStmt);
+            statements.push(this.SUBRULE(this.continuingStmt));
           },
         },
         {
@@ -661,25 +660,24 @@ class WGSLParser extends EmbeddedActionsParser {
       ]);
     });
     const rb = this.CONSUME(TK.RBrace);
-    const bodyEnd = tEnd(rb);
-    const body: Block = { kind: "Block", statements, start: kw.startOffset, end: bodyEnd };
-    return { kind: "LoopStmt", body, continuing, start: kw.startOffset, end: bodyEnd };
+    const body: Block = { kind: "Block", statements, start: lb.startOffset, end: tEnd(rb) };
+    return { kind: "LoopStmt", body, start: kw.startOffset, end: body.end };
   });
 
   private continuingStmt = this.RULE("continuingStmt", (): ContinuingStmt => {
     const kw = this.CONSUME(TK.Continuing);
-    this.CONSUME(TK.LBrace);
+    const lb = this.CONSUME(TK.LBrace);
     const statements: Stmt[] = [];
-    let breakIf: Expr | null = null;
     this.MANY(() => {
       this.OR([
         {
           GATE: () => this.LA(1).tokenType === TK.Break && this.LA(2).tokenType === TK.If,
           ALT: () => {
-            this.CONSUME(TK.Break);
+            const breakKw = this.CONSUME(TK.Break);
             this.CONSUME(TK.If);
-            breakIf = this.SUBRULE(this.expression);
-            this.CONSUME(TK.Semicolon);
+            const condition = this.SUBRULE(this.expression);
+            const semi = this.CONSUME(TK.Semicolon);
+            statements.push({ kind: "BreakIfStmt", condition, start: breakKw.startOffset, end: tEnd(semi) });
           },
         },
         {
@@ -690,8 +688,8 @@ class WGSLParser extends EmbeddedActionsParser {
       ]);
     });
     const rb = this.CONSUME(TK.RBrace);
-    const body: Block = { kind: "Block", statements, start: kw.startOffset, end: tEnd(rb) };
-    return { kind: "ContinuingStmt", body, breakIf, start: kw.startOffset, end: tEnd(rb) };
+    const body: Block = { kind: "Block", statements, start: lb.startOffset, end: tEnd(rb) };
+    return { kind: "ContinuingStmt", body, start: kw.startOffset, end: body.end };
   });
 
   private switchStmt = this.RULE("switchStmt", (): SwitchStmt => {

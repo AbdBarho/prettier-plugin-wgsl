@@ -11,7 +11,7 @@ import type {
   AliasDeclaration,
   Declaration,
 } from "../ast.ts";
-import { type Print, printEach, printDelimitedList, printStatementList } from "./helpers.ts";
+import { type Print, printEach, printDelimitedList, printStatementList, printDanglingComments } from "./helpers.ts";
 
 const { join, line, hardline, indent, group } = doc.builders;
 
@@ -37,7 +37,10 @@ function needsBlankLineBetween(prev: Declaration, curr: Declaration): boolean {
 export function printTranslationUnit(node: TranslationUnit, print: Print, text: string): Doc {
   const directiveDocs = printEach(node, "directives", print);
   const declDocs = printEach(node, "declarations", print);
-  if (directiveDocs.length === 0 && declDocs.length === 0) return "";
+  if (directiveDocs.length === 0 && declDocs.length === 0) {
+    const comments = printDanglingComments(node);
+    return comments.length > 0 ? [join(hardline, comments), hardline] : "";
+  }
 
   const result: Doc[] = [join(hardline, directiveDocs)];
   if (directiveDocs.length > 0 && declDocs.length > 0) result.push(hardline, hardline);

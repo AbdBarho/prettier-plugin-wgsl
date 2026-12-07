@@ -97,17 +97,16 @@ const samples: ASTNode[] = [
   {
     kind: "LoopStmt",
     body: { kind: "Block", statements: [], start: 0, end: 0 },
-    continuing: null,
     start: 0,
     end: 0,
   },
   {
     kind: "ContinuingStmt",
     body: { kind: "Block", statements: [], start: 0, end: 0 },
-    breakIf: null,
     start: 0,
     end: 0,
   },
+  { kind: "BreakIfStmt", condition: ident("c"), start: 0, end: 0 },
   { kind: "SwitchStmt", expr: ident("x"), clauses: [], start: 0, end: 0 },
   {
     kind: "CaseClause",

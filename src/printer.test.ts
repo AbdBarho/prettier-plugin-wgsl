@@ -176,6 +176,26 @@ describe("printer", () => {
       expect(result).toBe("const x = -y;\n");
     });
 
+    it("keeps nested negations apart so they do not lex as decrement", async () => {
+      expect(await fmt("const x = - -y;")).toBe("const x = - -y;\n");
+      expect(await fmt("const x = - - -y;")).toBe("const x = - - -y;\n");
+    });
+
+    it("keeps nested address-of apart so it does not lex as logical and", async () => {
+      expect(await fmt("fn f() { let p = & &x; }")).toBe("fn f() {\n  let p = & &x;\n}\n");
+    });
+
+    it("does not separate nested unary operators that cannot merge", async () => {
+      expect(await fmt("fn f() { let a = !!b; let c = ~~d; let e = **p; let g = -!h; }")).toBe(
+        "fn f() {\n  let a = !!b;\n  let c = ~~d;\n  let e = **p;\n  let g = -!h;\n}\n",
+      );
+    });
+
+    it("is idempotent for nested unary operators", async () => {
+      await assertIdempotentAtAllWidths("const x = - - -y;");
+      await assertIdempotentAtAllWidths("fn f() { let p = & &x; }");
+    });
+
     it("formats function call", async () => {
       const result = await fmt("const x=min(a,b);");
       expect(result).toBe("const x = min(a, b);\n");
@@ -963,6 +983,70 @@ fn main() -> @builtin(position) vec4f {
       await assertIdempotentAtAllWidths("/**/ const x = 1;");
       await assertIdempotentAtAllWidths("// first\n// second\nconst x = 1;");
       await assertIdempotentAtAllWidths("const x = 1;\n// end");
+    });
+  });
+
+  describe("comments in empty containers", () => {
+    it("preserves a comment in an empty if block", async () => {
+      const input = "fn f(x: u32) {\n  if (x != 0u) {\n    // nothing yet\n  }\n}\n";
+      expect(await fmt(input)).toBe(input);
+    });
+
+    it("preserves a comment in an empty function body", async () => {
+      expect(await fmt("fn f() { // todo\n}")).toBe("fn f() {\n  // todo\n}\n");
+    });
+
+    it("preserves a block comment in an empty function body", async () => {
+      expect(await fmt("fn f() { /* a */ }")).toBe("fn f() {\n  /* a */\n}\n");
+    });
+
+    it("preserves several comments in an empty block on separate lines", async () => {
+      expect(await fmt("fn f() { // a\n // b\n}")).toBe("fn f() {\n  // a\n  // b\n}\n");
+    });
+
+    it("preserves a comment in an empty continuing block", async () => {
+      expect(await fmt("fn f() { loop { continuing { // todo\n } } }")).toBe(
+        "fn f() {\n  loop {\n    continuing {\n      // todo\n    }\n  }\n}\n",
+      );
+    });
+
+    it("preserves a comment in an empty loop body that has a continuing block", async () => {
+      expect(await fmt("fn f() { loop { // c\n continuing { break if true; } } }")).toBe(
+        "fn f() {\n  loop {\n    // c\n    continuing {\n      break if true;\n    }\n  }\n}\n",
+      );
+    });
+
+    it("keeps comments on their side of continuing and break if", async () => {
+      const expected = "fn f() {\n  loop {\n    // a\n    continuing {\n      // b\n      break if true;\n      // c\n    }\n    // d\n  }\n}\n";
+      expect(await fmt("fn f() { loop {\n// a\n continuing {\n// b\n break if true;\n// c\n }\n// d\n } }")).toBe(expected);
+    });
+
+    it("keeps same-line comments after break if and continuing on that line", async () => {
+      expect(await fmt("fn f() { loop { continuing { break if true; // c\n } // d\n } }")).toBe(
+        "fn f() {\n  loop {\n    continuing {\n      break if true; // c\n    } // d\n  }\n}\n",
+      );
+    });
+
+    it("preserves a blank line before continuing and break if", async () => {
+      const input = "fn f() {\n  loop {\n    x++;\n\n    continuing {\n      x--;\n\n      break if true;\n    }\n  }\n}\n";
+      expect(await fmt(input)).toBe(input);
+    });
+
+    it("preserves a comment in an empty case body", async () => {
+      expect(await fmt("fn f(x: u32) { switch x { default: { // c\n } } }")).toBe(
+        "fn f(x: u32) {\n  switch x {\n    default: {\n      // c\n    }\n  }\n}\n",
+      );
+    });
+
+    it("preserves a comment-only file", async () => {
+      expect(await fmt("// hello")).toBe("// hello\n");
+      expect(await fmt("// a\n/* b */\n")).toBe("// a\n/* b */\n");
+    });
+
+    it("is idempotent for comments in empty containers", async () => {
+      await assertIdempotentAtAllWidths("fn f() { // todo\n}");
+      await assertIdempotentAtAllWidths("fn f() { loop { // c\n continuing { // d\n } } }");
+      await assertIdempotentAtAllWidths("// hello");
     });
   });
 
